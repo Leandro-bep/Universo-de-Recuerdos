@@ -93,10 +93,10 @@ function calcularPosicionRecuerdo(indice) {
     let mejorDistancia = -1;
 
     /* Distancia mínima deseada entre fotografías */
-    const distanciaMinima = 3.8;
+    const distanciaMinima = 4.6;
 
-    /* Probamos diferentes lugares de la esfera */
-    const cantidadCandidatos = 250;
+    /* Probamos más lugares para encontrar mejores posiciones */
+    const cantidadCandidatos = 700;
 
     for (let intento = 0; intento < cantidadCandidatos; intento++) {
 
@@ -2209,8 +2209,8 @@ window.addEventListener("pointermove", (evento) => {
     const movimientoX = evento.clientX - ratonAnteriorX;
     const movimientoY = evento.clientY - ratonAnteriorY;
 
-    velocidadY = movimientoX * 0.005;
-    velocidadX = movimientoY * 0.005;
+    velocidadY = movimientoX * 0.001;
+    velocidadX = movimientoY * 0.001;
 
     /* Las estrellas reaccionan más suavemente */
     paralajeY = movimientoX * 0.0005;
