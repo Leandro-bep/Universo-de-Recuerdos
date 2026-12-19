@@ -73,8 +73,89 @@ const radiosConexiones = [];
 /* Guardamos los marcos completos de los recuerdos */
 const marcosRecuerdos = [];
 
+/* Guardamos la dirección de cada fotografía */
+const fuentesFotos = [];
+
+/* Registramos las conexiones que ya fueron creadas */
+const conexionesRegistradas = new Set();
+
 /* Radio de distribución */
-const radioFotos = 6;
+const radioFotos = 14;
+
+/* ==================================================
+   DISTRIBUCIÓN ESFÉRICA DE LOS RECUERDOS
+================================================== */
+
+function calcularPosicionRecuerdo(indice) {
+
+    /* Mejor posición encontrada */
+    let mejorPosicion = null;
+    let mejorDistancia = -1;
+
+    /* Distancia mínima deseada entre fotografías */
+    const distanciaMinima = 3.8;
+
+    /* Probamos diferentes lugares de la esfera */
+    const cantidadCandidatos = 250;
+
+    for (let intento = 0; intento < cantidadCandidatos; intento++) {
+
+        /* Generamos una posición aleatoria sobre la esfera */
+        const y = Math.random() * 2 - 1;
+
+        const angulo = Math.random() * Math.PI * 2;
+
+        const radioHorizontal = Math.sqrt(1 - y * y);
+
+        const x = Math.cos(angulo) * radioHorizontal;
+        const z = Math.sin(angulo) * radioHorizontal;
+
+        /* Creamos la posición tridimensional */
+        const posicion = new THREE.Vector3(
+            x * radioFotos,
+            y * radioFotos,
+            z * radioFotos
+        );
+
+        /* Medimos la distancia respecto a los demás recuerdos */
+        let distanciaMasCercana = Infinity;
+
+        for (const posicionExistente of posicionesFotos) {
+
+            if (!posicionExistente) {
+                continue;
+            }
+
+            const distancia = posicion.distanceTo(
+                posicionExistente
+            );
+
+            if (distancia < distanciaMasCercana) {
+                distanciaMasCercana = distancia;
+            }
+        }
+
+        /* Elegimos el lugar que tenga más espacio libre */
+        if (distanciaMasCercana > mejorDistancia) {
+
+            mejorDistancia = distanciaMasCercana;
+
+            mejorPosicion = {
+                x,
+                y,
+                z,
+                posicion
+            };
+        }
+
+        /* Si encontramos suficiente espacio, terminamos */
+        if (distanciaMasCercana >= distanciaMinima) {
+            break;
+        }
+    }
+
+    return mejorPosicion;
+}
 
 /* Almacenamos las partículas que recorren las conexiones */
 const particulasEnergia = [];
@@ -93,22 +174,21 @@ let fotosCargadas = 0;
 ================================================== */
 
 
+/* Geometría compartida para todas las partículas */
+const geometriaParticula = new THREE.SphereGeometry(
+    0.045,
+    8,
+    8
+);
+
 /* Creamos partículas que recorren las conexiones */
 function crearParticulasConexion(puntos) {
 
-    /* Cantidad de partículas para esta conexión */
-    const cantidad = 2 + Math.floor(Math.random() * 3);
+    /* Una partícula por recorrido */
+    const cantidad = 1;
 
     for (let i = 0; i < cantidad; i++) {
 
-        /* Creamos la geometría de la partícula */
-        const geometria = new THREE.SphereGeometry(
-            0.045 + Math.random() * 0.025,
-            12,
-            12
-        );
-
-        /* Alternamos entre violeta y celeste */
         const material = new THREE.MeshBasicMaterial({
             color: Math.random() < 0.5 ? 0xb69cff : 0x67e8f9,
             transparent: true,
@@ -116,13 +196,12 @@ function crearParticulasConexion(puntos) {
         });
 
         const particula = new THREE.Mesh(
-            geometria,
+            geometriaParticula,
             material
         );
 
         grupoConexiones.add(particula);
 
-        /* Guardamos sus datos para animarla */
         particulasEnergia.push({
             objeto: particula,
             puntos: puntos,
@@ -720,33 +799,25 @@ function decorarRecuerdo(marcoRecuerdo, indice, materialLuz) {
 
 
 /* ==================================================
-   5. CREACIÓN Y DISTRIBUCIÓN DE LOS RECUERDOS
+   5. FUNCIÓN PARA CREAR CUALQUIER RECUERDO
 ================================================== */
 
-/* Distribuimos las fotografías */
-archivosFotos.forEach((archivo, i) => {
+function crearRecuerdo(
+    archivo,
+    i,
+    posicion,
+    x,
+    y,
+    z,
+    rutaFoto
+) {
 
-    const angulo = i * Math.PI * (3 - Math.sqrt(5));
-
-    const y = 1 - (i / (archivosFotos.length - 1)) * 2;
-
-    const radioHorizontal = Math.sqrt(1 - y * y);
-
-    const x = Math.cos(angulo) * radioHorizontal;
-    const z = Math.sin(angulo) * radioHorizontal;
-
-    /* Calculamos la posición de este recuerdo */
-    const posicion = new THREE.Vector3(
-        x * radioFotos,
-        y * radioFotos,
-        z * radioFotos
-    );
-
+    /* Guardamos la posición del recuerdo */
     posicionesFotos[i] = posicion.clone();
 
-    /* Cargamos cada fotografía */
+    /* Cargamos la fotografía */
     cargadorTexturas.load(
-        "../Recursos/Fotos/" + archivo,
+        rutaFoto,
         (textura) => {
 
             /* Creamos la fotografía */
@@ -1084,9 +1155,9 @@ archivosFotos.forEach((archivo, i) => {
                 /* Halo exterior */
                 const geometriaHalo = new THREE.TubeGeometry(
                     curva,
-                    64,
+                    24,
                     grosor * 2.8,
-                    10,
+                    5,
                     false
                 );
 
@@ -1101,9 +1172,9 @@ archivosFotos.forEach((archivo, i) => {
                 /* Línea interior */
                 const geometriaLinea = new THREE.TubeGeometry(
                     curva,
-                    64,
+                    24,
                     grosor,
-                    10,
+                    5,
                     false
                 );
 
@@ -1135,9 +1206,9 @@ archivosFotos.forEach((archivo, i) => {
                 /* Halo exterior de la hoja */
                 const geometriaHaloHoja = new THREE.TubeGeometry(
                     curvaHoja,
-                    64,
+                    24,
                     0.028,
-                    10,
+                    5,
                     true
                 );
 
@@ -1152,9 +1223,9 @@ archivosFotos.forEach((archivo, i) => {
                 /* Contorno luminoso */
                 const geometriaContorno = new THREE.TubeGeometry(
                     curvaHoja,
-                    64,
+                    24,
                     0.012,
-                    10,
+                    5,
                     true
                 );
 
@@ -1475,6 +1546,9 @@ archivosFotos.forEach((archivo, i) => {
             marcoRecuerdo.userData.resplandorMarco = materialResplandor;
             marcoRecuerdo.userData.opacidadResplandorOriginal = 0.85;
 
+            /* Guardamos también el objeto visual del resplandor */
+            marcoRecuerdo.userData.objetoResplandor = resplandorMarco;
+
 
             /* Guardamos los materiales del marco */
             marcoRecuerdo.userData.materialMarco = materialMarco;
@@ -1522,12 +1596,34 @@ archivosFotos.forEach((archivo, i) => {
             /* Registramos que una fotografía terminó de cargar */
             fotosCargadas++;
 
-            /* Generamos conexiones cuando todas estén listas */
-            if (fotosCargadas === archivosFotos.length) {
-                generarConexiones();
-            }
+            /* Generamos las conexiones disponibles */
+            generarConexiones();
         }
     );
+}
+
+/* ==================================================
+   CARGA DE LOS RECUERDOS INICIALES
+================================================== */
+
+archivosFotos.forEach((archivo, i) => {
+
+    const distribucion = calcularPosicionRecuerdo(i);
+
+    const { x, y, z, posicion } = distribucion;
+
+    fuentesFotos[i] = "../Recursos/Fotos/" + archivo;
+
+    crearRecuerdo(
+        archivo,
+        i,
+        posicion,
+        x,
+        y,
+        z,
+        fuentesFotos[i]
+    );
+
 });
 
 /* ==================================================
@@ -1700,7 +1796,6 @@ function crearRamificaciones(puntos) {
 
 function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
 
-    /* Calculamos los extremos detrás de los marcos */
     const extremos = separarExtremos(
         inicio,
         final,
@@ -1711,7 +1806,6 @@ function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
     inicio = extremos.inicio;
     final = extremos.final;
 
-    /* Vector perpendicular para separar los haces */
     const direccion = new THREE.Vector3()
         .subVectors(final, inicio);
 
@@ -1721,10 +1815,10 @@ function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
         direccion.z
     ).normalize();
 
-    /* Creamos tres recorridos curvos */
-    for (let i = 0; i < 3; i++) {
+    /* Creamos dos recorridos en lugar de tres */
+    for (let i = 0; i < 2; i++) {
 
-        const desplazamiento = (i - 1) * 0.12;
+        const desplazamiento = (i - 0.5) * 0.14;
 
         const nuevoControl = control.clone();
 
@@ -1733,42 +1827,24 @@ function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
             desplazamiento
         );
 
-        /* Construimos la curva */
         const curva = new THREE.QuadraticBezierCurve3(
             inicio,
             nuevoControl,
             final
         );
 
-        const puntos = curva.getPoints(80);
+        /* Reducimos los puntos de la curva */
+        const puntos = curva.getPoints(40);
 
-        /* Generamos partículas para este haz */
         crearParticulasConexion(puntos);
-
-        /* Generamos pequeños destellos */
-        crearDestellosConexion(puntos);
-
 
         const geometria = new THREE.BufferGeometry()
             .setFromPoints(puntos);
 
-        /* Colores y brillo de cada haz */
-        const colores = [
-            0x9b7cff,
-            0x38bdf8,
-            0xc4b5fd
-        ];
-
-        const opacidades = [
-            0.8,
-            0.35,
-            0.5
-        ];
-
         const material = new THREE.LineBasicMaterial({
-            color: colores[i],
+            color: i === 0 ? 0x9b7cff : 0x38bdf8,
             transparent: true,
-            opacity: opacidades[i],
+            opacity: i === 0 ? 0.75 : 0.4,
             depthWrite: false
         });
 
@@ -1778,14 +1854,19 @@ function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
         );
 
         grupoConexiones.add(linea);
-
-        /* Creamos ramificaciones para cada haz */
-        if (Math.random() < 0.65) {
-            crearRamificaciones(puntos);
-        }
     }
 
-    /* Colocamos los nodos luminosos en los extremos */
+    /* Menos ramificaciones */
+    if (Math.random() < 0.25) {
+        crearRamificaciones(
+            new THREE.QuadraticBezierCurve3(
+                inicio,
+                control,
+                final
+            ).getPoints(40)
+        );
+    }
+
     crearNodoConexion(inicio);
     crearNodoConexion(final);
 }
@@ -1793,9 +1874,13 @@ function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
 
 
 
-function crearConexionOndulada(inicio, final, indiceInicio, indiceFinal) {
+function crearConexionOndulada(
+    inicio,
+    final,
+    indiceInicio,
+    indiceFinal
+) {
 
-    /* Calculamos los extremos detrás de los marcos */
     const extremos = separarExtremos(
         inicio,
         final,
@@ -1806,28 +1891,26 @@ function crearConexionOndulada(inicio, final, indiceInicio, indiceFinal) {
     inicio = extremos.inicio;
     final = extremos.final;
 
-    /* Vector que indica la dirección de la conexión */
     const direccion = new THREE.Vector3()
         .subVectors(final, inicio);
 
-    /* Vector perpendicular para crear las ondulaciones */
     const perpendicular = new THREE.Vector3(
         -direccion.y,
         direccion.x,
         direccion.z
     ).normalize();
 
-    /* Creamos tres recorridos ondulados */
-    for (let i = 0; i < 3; i++) {
+    /* Dos haces ondulados */
+    for (let i = 0; i < 2; i++) {
 
-        const desplazamiento = (i - 1) * 0.12;
+        const desplazamiento = (i - 0.5) * 0.14;
 
         const puntos = [];
 
-        /* Generamos los puntos de la onda */
-        for (let j = 0; j <= 80; j++) {
+        /* Menos puntos para reducir cálculos */
+        for (let j = 0; j <= 40; j++) {
 
-            const t = j / 80;
+            const t = j / 40;
 
             const punto = new THREE.Vector3().lerpVectors(
                 inicio,
@@ -1835,10 +1918,8 @@ function crearConexionOndulada(inicio, final, indiceInicio, indiceFinal) {
                 t
             );
 
-            /* Ondulación principal */
             const onda = Math.sin(t * Math.PI * 4) * 0.35;
 
-            /* Variamos ligeramente cada haz */
             punto.addScaledVector(
                 perpendicular,
                 onda + desplazamiento
@@ -1847,29 +1928,18 @@ function crearConexionOndulada(inicio, final, indiceInicio, indiceFinal) {
             puntos.push(punto);
         }
 
-        /* Generamos partículas para este haz */
         crearParticulasConexion(puntos);
 
         const geometria = new THREE.BufferGeometry()
             .setFromPoints(puntos);
 
-        /* Colores y brillo de cada haz */
-        const colores = [
-            0x9b7cff,
-            0x38bdf8,
-            0xc4b5fd
-        ];
-
-        const opacidades = [
-            0.8,
-            0.35,
-            0.5
-        ];
-
         const material = new THREE.LineBasicMaterial({
-            color: colores[i],
+            color: i === 0 ? 0x9b7cff : 0x38bdf8,
             transparent: true,
-            opacity: opacidades[i],
+            opacity: i === 0 ? 0.75 : 0.4,
+
+            /* Permitimos que las fotografías oculten las conexiones */
+            depthTest: true,
             depthWrite: false
         });
 
@@ -1878,15 +1948,12 @@ function crearConexionOndulada(inicio, final, indiceInicio, indiceFinal) {
             material
         );
 
-        grupoConexiones.add(linea);
+        /* Dibujamos las conexiones antes que los elementos superiores */
+        linea.renderOrder = -1;
 
-        /* Creamos ramificaciones para cada haz */
-        if (Math.random() < 0.65) {
-            crearRamificaciones(puntos);
-        }
+        grupoConexiones.add(linea);
     }
 
-    /* Colocamos los nodos luminosos en los extremos */
     crearNodoConexion(inicio);
     crearNodoConexion(final);
 }
@@ -1943,54 +2010,92 @@ function actualizarParticulas() {
     }
 }
 
-
 /* Generamos conexiones entre los recuerdos */
+/* Generamos conexiones onduladas entre los recuerdos */
 function generarConexiones() {
+
+    /* Registramos cuántas conexiones tiene cada recuerdo */
+    const cantidadConexiones = new Array(
+        posicionesFotos.length
+    ).fill(0);
+
+    /* Recuperamos las conexiones existentes */
+    for (const identificador of conexionesRegistradas) {
+
+        const [i, j] = identificador.split("-").map(Number);
+
+        cantidadConexiones[i]++;
+        cantidadConexiones[j]++;
+    }
+
+    /* Guardamos las parejas disponibles */
+    const parejas = [];
 
     for (let i = 0; i < posicionesFotos.length; i++) {
 
-        const inicio = posicionesFotos[i];
+        if (!marcosRecuerdos[i]) continue;
 
         for (let j = i + 1; j < posicionesFotos.length; j++) {
 
-            const final = posicionesFotos[j];
+            if (!marcosRecuerdos[j]) continue;
 
-            const distancia = inicio.distanceTo(final);
+            const identificador = `${i}-${j}`;
 
-            if (distancia < 13) {
+            if (conexionesRegistradas.has(identificador)) {
+                continue;
+            }
 
-                /* Algunas conexiones serán onduladas */
-                if (Math.random() < 0.35) {
+            const distancia = posicionesFotos[i].distanceTo(
+                posicionesFotos[j]
+            );
 
-                    crearConexionOndulada(
-                        inicio,
-                        final,
-                        i,
-                        j
-                    );
+            /* Solo consideramos recuerdos cercanos */
+            if (distancia < 10.5) {
 
-                    continue;
-                }
-
-                /* Desplazamiento para crear una curva */
-                const control = new THREE.Vector3(
-                    (inicio.x + final.x) / 2 + (Math.random() - 0.5) * 8,
-                    (inicio.y + final.y) / 2 + (Math.random() - 0.5) * 8,
-                    (inicio.z + final.z) / 2 + (Math.random() - 0.5) * 8
-                );
-
-                crearConexion(
-                    inicio,
-                    final,
-                    control,
+                parejas.push({
                     i,
-                    j
-                );
+                    j,
+                    distancia,
+                    identificador
+                });
             }
         }
     }
-}
 
+    /* Priorizamos las fotografías más cercanas */
+    parejas.sort((a, b) => a.distancia - b.distancia);
+
+    /* Creamos únicamente conexiones onduladas */
+    for (const pareja of parejas) {
+
+        const { i, j, identificador } = pareja;
+
+        /* Máximo dos conexiones por recuerdo */
+        if (
+            cantidadConexiones[i] >= 2 ||
+            cantidadConexiones[j] >= 2
+        ) {
+            continue;
+        }
+
+        const inicio = posicionesFotos[i];
+        const final = posicionesFotos[j];
+
+        /* Todas las conexiones tendrán forma ondulada */
+        crearConexionOndulada(
+            inicio,
+            final,
+            i,
+            j
+        );
+
+        /* Registramos la conexión */
+        conexionesRegistradas.add(identificador);
+
+        cantidadConexiones[i]++;
+        cantidadConexiones[j]++;
+    }
+}
 
 /* ==================================================
    7. INTERACCIÓN CON EL RATÓN O PANTALLA
@@ -2350,7 +2455,7 @@ function mostrarRecuerdo(indice) {
 
     /* Cambiamos la fotografía */
     fotografiaAmpliada.src =
-        "../recursos/fotos/" + archivosFotos[indiceRecuerdoActual];
+    fuentesFotos[indiceRecuerdoActual];
 
     /* Actualizamos la fecha */
     fechaRecuerdo.textContent =
@@ -2446,7 +2551,7 @@ window.addEventListener("keydown", (evento) => {
 });
 
 /* Alejamos la cámara del centro */
-camara.position.z = 15;
+camara.position.z = 35;
 
 /* ==================================================
    ZOOM DE LA CÁMARA
@@ -2579,18 +2684,14 @@ function animar() {
         /* Aplicamos el brillo */
         resplandor.opacity = intensidad;
 
-        /* Hacemos que el resplandor respire */
-        marco.children.forEach((objeto) => {
-            if (objeto.material === resplandor) {
-                objeto.scale.set(
-                    crecimiento,
-                    crecimiento,
-                    1
-                );
-            }
-        });
+        /* Actualizamos directamente el resplandor */
+        marco.userData.objetoResplandor.scale.set(
+            crecimiento,
+            crecimiento,
+            1
+        );
 
-    });
+    });/*****/
 
 
 
@@ -2863,4 +2964,79 @@ window.addEventListener("load", () => {
             
         });
     });
+});
+
+
+/* ==================================================
+   12. AÑADIR NUEVOS RECUERDOS
+================================================== */
+
+/* Buscamos los elementos HTML */
+const botonAgregarFoto = document.getElementById("agregar-foto");
+const selectorFotos = document.getElementById("selector-fotos");
+
+/* Abrimos el selector al pulsar el botón */
+botonAgregarFoto.addEventListener("click", () => {
+
+    selectorFotos.click();
+
+});
+
+/* Procesamos las fotografías seleccionadas */
+selectorFotos.addEventListener("change", (evento) => {
+
+    const archivosSeleccionados = evento.target.files;
+
+    /* Recorremos todas las imágenes elegidas */
+    for (const archivo of archivosSeleccionados) {
+
+        /* Comprobamos que sea una imagen */
+        if (!archivo.type.startsWith("image/")) {
+            continue;
+        }
+
+        /* Obtenemos el índice del nuevo recuerdo */
+        const indice = archivosFotos.length;
+
+        /* Creamos una dirección temporal para la imagen */
+        const rutaFoto = URL.createObjectURL(archivo);
+
+        /* Guardamos la información del recuerdo */
+        archivosFotos.push(archivo.name);
+
+        fuentesFotos[indice] = rutaFoto;
+
+        fechasRecuerdos.push(
+            new Date().toLocaleDateString("es-PE")
+        );
+
+        descripcionesRecuerdos.push(
+            "Un nuevo recuerdo añadido a nuestro universo."
+        );
+
+        /* Calculamos la posición del nuevo recuerdo */
+        const distribucion = calcularPosicionRecuerdo(indice);
+
+        const { x, y, z, posicion } = distribucion;
+
+
+        console.log("Nueva fotografía:", archivo.name);
+        console.log("Posición:", posicion);
+        console.log("Ruta:", rutaFoto);
+
+        /* Incorporamos el nuevo recuerdo al universo */
+        crearRecuerdo(
+            archivo.name,
+            indice,
+            posicion,
+            x,
+            y,
+            z,
+            rutaFoto
+        );
+    }
+
+    /* Permitimos volver a seleccionar la misma imagen */
+    selectorFotos.value = "";
+
 });
