@@ -1561,13 +1561,13 @@ function crearRecuerdo(
             marcoRecuerdo.userData.colorBrilloOriginal =
                 materialBrillo.color.clone();
 
-            /* Tamaño variable para cada recuerdo */
-            const escala = 0.8 + Math.random() * 0.7;
+            /* Todos los recuerdos tendrán el mismo tamaño */
+        const escala = 1;
 
-            marcoRecuerdo.scale.setScalar(escala);
+        marcoRecuerdo.scale.setScalar(escala);
 
-            /* Registramos el tamaño del marco */
-            radiosConexiones[i] = 1.15 * escala;
+        /* Registramos el tamaño del marco */
+        radiosConexiones[i] = 1.15;
 
             /* Colocamos el recuerdo en su posición esférica */
             marcoRecuerdo.position.copy(posicion);
