@@ -73,6 +73,9 @@ const radiosConexiones = [];
 /* Guardamos los marcos completos de los recuerdos */
 const marcosRecuerdos = [];
 
+/* Lista exclusiva de fotografías para detectar con el cursor */
+const fotografiasInteractuables = [];
+
 /* Guardamos la dirección de cada fotografía */
 const fuentesFotos = [];
 
@@ -839,6 +842,9 @@ function crearRecuerdo(
             /* Guardamos el índice de esta fotografía */
             fotografia.userData.indice = i;
 
+            /* Registramos la fotografía para la detección del cursor */
+            fotografiasInteractuables.push(fotografia);
+
             /* Guardamos su color original */
             fotografia.userData.colorOriginal = material.color.clone();
 
@@ -1581,6 +1587,12 @@ function crearRecuerdo(
                 z * radioFotos * 2
             );
 
+            /* Guardamos la dirección exterior para reutilizarla */
+            marcoRecuerdo.userData.direccionExterior =
+                new THREE.Vector3(0, 0, 1)
+                    .applyQuaternion(marcoRecuerdo.quaternion)
+                    .normalize();
+
             /* Guardamos la posición original del recuerdo */
             marcoRecuerdo.userData.posicionBase =
                 marcoRecuerdo.position.clone();
@@ -2292,8 +2304,8 @@ function detectarRecuerdo(evento) {
 
     /* Buscamos los objetos que toca */
     const intersecciones = raycaster.intersectObjects(
-        grupoRecuerdos.children,
-        true
+        fotografiasInteractuables,
+        false
     );
 
     /* Buscamos una fotografía visible desde la cámara */
@@ -2383,7 +2395,11 @@ function actualizarElevacionRecuerdos() {
 
     marcosRecuerdos.forEach((marco) => {
 
-        if (!marco || !marco.userData.posicionBase) {
+        if (
+            !marco ||
+            !marco.userData.posicionBase ||
+            !marco.userData.direccionExterior
+        ) {
             return;
         }
 
@@ -2399,19 +2415,13 @@ function actualizarElevacionRecuerdos() {
         marco.userData.elevacion +=
             (objetivo - marco.userData.elevacion) * 0.12;
 
-        /* Dirección hacia afuera de la esfera */
-        const direccion = new THREE.Vector3(0, 0, 1);
-
-        direccion.applyQuaternion(marco.quaternion);
-        direccion.normalize();
-
-        /* Aplicamos el acercamiento */
+        /* Aplicamos el acercamiento usando la dirección guardada */
         marco.position.copy(
             marco.userData.posicionBase
         );
 
         marco.position.addScaledVector(
-            direccion,
+            marco.userData.direccionExterior,
             marco.userData.elevacion
         );
     });
