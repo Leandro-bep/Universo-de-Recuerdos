@@ -332,6 +332,20 @@ function actualizarDestellos() {
 }
 
 
+/* Textura compartida para todas las estrellas */
+let texturaEstrellaCompartida = null;
+
+function obtenerTexturaEstrella() {
+
+    if (!texturaEstrellaCompartida) {
+
+        /* Utilizamos la textura compartida */
+        const texturaEstrella = obtenerTexturaEstrella();
+    }
+
+    return texturaEstrellaCompartida;
+}
+
 /* Creamos una nube de estrellas en 3D */
 function crearNubeEstrellas(cantidad, radioMinimo, radioMaximo, tamano, opacidad) {
 
@@ -800,6 +814,67 @@ function decorarRecuerdo(marcoRecuerdo, indice, materialLuz) {
     }
 }
 
+/* ==================================================
+   RECURSOS COMPARTIDOS DEL RESPLANDOR
+================================================== */
+
+let geometriaResplandorCompartida = null;
+let texturaBrilloCompartida = null;
+
+function obtenerRecursosResplandor() {
+
+    if (!geometriaResplandorCompartida) {
+        geometriaResplandorCompartida =
+            new THREE.PlaneGeometry(2.85, 2.85);
+    }
+
+    if (!texturaBrilloCompartida) {
+
+        const lienzoBrillo = document.createElement("canvas");
+        lienzoBrillo.width = 512;
+        lienzoBrillo.height = 512;
+
+        const contextoBrillo = lienzoBrillo.getContext("2d");
+
+        function dibujarBordeLuminoso(
+            margen, grosor, color, intensidad, difuminado
+        ) {
+            contextoBrillo.shadowColor = color;
+            contextoBrillo.shadowBlur = difuminado;
+            contextoBrillo.strokeStyle =
+                color.replace("INTENSIDAD", intensidad);
+
+            contextoBrillo.lineWidth = grosor;
+
+            contextoBrillo.strokeRect(
+                margen,
+                margen,
+                512 - margen * 2,
+                512 - margen * 2
+            );
+        }
+
+        dibujarBordeLuminoso(
+            55, 22, "rgba(255, 0, 55, INTENSIDAD)", 0.25, 65
+        );
+
+        dibujarBordeLuminoso(
+            55, 12, "rgba(255, 20, 65, INTENSIDAD)", 0.55, 35
+        );
+
+        dibujarBordeLuminoso(
+            55, 5, "rgba(255, 100, 130, INTENSIDAD)", 0.95, 15
+        );
+
+        texturaBrilloCompartida = new THREE.CanvasTexture(lienzoBrillo);
+        texturaBrilloCompartida.colorSpace = THREE.SRGBColorSpace;
+    }
+
+    return {
+        geometria: geometriaResplandorCompartida,
+        textura: texturaBrilloCompartida
+    };
+}
 
 /* ==================================================
    5. FUNCIÓN PARA CREAR CUALQUIER RECUERDO
@@ -1475,55 +1550,11 @@ function crearRecuerdo(
 
 
             
-            /* Creamos el resplandor exterior */
-            const geometriaResplandor = new THREE.PlaneGeometry(2.85, 2.85);
+            /* Obtenemos los recursos compartidos del resplandor */
+            const recursosResplandor = obtenerRecursosResplandor();
 
-            const lienzoBrillo = document.createElement("canvas");
-            lienzoBrillo.width = 512;
-            lienzoBrillo.height = 512;
-
-            const contextoBrillo = lienzoBrillo.getContext("2d");
-
-            /* Dibujamos una luz suave alrededor de los bordes */
-            function dibujarBordeLuminoso(margen, grosor, color, intensidad, difuminado) {
-
-                contextoBrillo.shadowColor = color;
-                contextoBrillo.shadowBlur = difuminado;
-                contextoBrillo.strokeStyle = color.replace("INTENSIDAD", intensidad);
-                contextoBrillo.lineWidth = grosor;
-
-                contextoBrillo.strokeRect(
-                    margen,
-                    margen,
-                    512 - margen * 2,
-                    512 - margen * 2
-                );
-            }
-
-            /* Primera capa: aura carmesí exterior */
-            dibujarBordeLuminoso(
-                55, 22,
-                "rgba(255, 0, 55, INTENSIDAD)",
-                0.25, 65
-            );
-
-            /* Segunda capa: resplandor intermedio */
-            dibujarBordeLuminoso(
-                55, 12,
-                "rgba(255, 20, 65, INTENSIDAD)",
-                0.55, 35
-            );
-
-            /* Tercera capa: línea luminosa */
-            dibujarBordeLuminoso(
-                55, 5,
-                "rgba(255, 100, 130, INTENSIDAD)",
-                0.95, 15
-            );
-
-            /* Convertimos el dibujo en textura */
-            const texturaBrillo = new THREE.CanvasTexture(lienzoBrillo);
-            texturaBrillo.colorSpace = THREE.SRGBColorSpace;
+            const geometriaResplandor = recursosResplandor.geometria;
+            const texturaBrillo = recursosResplandor.textura;
 
             /* Material del resplandor */
             const materialResplandor = new THREE.MeshBasicMaterial({
