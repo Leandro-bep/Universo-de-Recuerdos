@@ -1669,6 +1669,35 @@ archivosFotos.forEach((archivo, i) => {
 
 });
 
+
+/* ==================================================
+   RECURSOS COMPARTIDOS DE LOS NODOS
+================================================== */
+
+const geometriaCentroConexion = new THREE.SphereGeometry(
+    0.085,
+    20,
+    20
+);
+
+const materialCentroConexion = new THREE.MeshBasicMaterial({
+    color: 0xd8c7ff
+});
+
+const geometriaHaloConexion = new THREE.SphereGeometry(
+    0.18,
+    20,
+    20
+);
+
+const materialHaloConexion = new THREE.MeshBasicMaterial({
+    color: 0x8b5cf6,
+    transparent: true,
+    opacity: 0.35,
+    depthWrite: false
+});
+
+
 /* ==================================================
    NODOS LUMINOSOS DE LAS CONEXIONES
 ================================================== */
@@ -1679,40 +1708,17 @@ function crearNodoConexion(posicion) {
     const nodo = new THREE.Group();
 
     /* Núcleo luminoso */
-    const geometriaCentro = new THREE.SphereGeometry(
-        0.085,
-        20,
-        20
-    );
-
-    const materialCentro = new THREE.MeshBasicMaterial({
-        color: 0xd8c7ff
-    });
-
     const centro = new THREE.Mesh(
-        geometriaCentro,
-        materialCentro
+        geometriaCentroConexion,
+        materialCentroConexion
     );
 
     nodo.add(centro);
 
     /* Halo exterior */
-    const geometriaHalo = new THREE.SphereGeometry(
-        0.18,
-        20,
-        20
-    );
-
-    const materialHalo = new THREE.MeshBasicMaterial({
-        color: 0x8b5cf6,
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false
-    });
-
     const halo = new THREE.Mesh(
-        geometriaHalo,
-        materialHalo
+        geometriaHaloConexion,
+        materialHaloConexion
     );
 
     nodo.add(halo);
