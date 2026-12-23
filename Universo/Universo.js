@@ -181,7 +181,23 @@ const geometriaParticula = new THREE.SphereGeometry(
     8
 );
 
-/* Creamos partículas que recorren las conexiones */
+/* Materiales compartidos de las partículas */
+const materialesParticulas = [
+    new THREE.MeshBasicMaterial({
+        color: 0xb69cff,
+        transparent: true,
+        opacity: 0.8
+    }),
+
+    new THREE.MeshBasicMaterial({
+        color: 0x67e8f9,
+        transparent: true,
+        opacity: 0.8
+    })
+];
+
+
+
 function crearParticulasConexion(puntos) {
 
     /* Una partícula por recorrido */
@@ -189,15 +205,14 @@ function crearParticulasConexion(puntos) {
 
     for (let i = 0; i < cantidad; i++) {
 
-        const material = new THREE.MeshBasicMaterial({
-            color: Math.random() < 0.5 ? 0xb69cff : 0x67e8f9,
-            transparent: true,
-            opacity: 0.8
-        });
+        /* Elegimos uno de los dos materiales */
+        const material = materialesParticulas[
+            Math.random() < 0.5 ? 0 : 1
+        ];
 
         const particula = new THREE.Mesh(
             geometriaParticula,
-            material
+            material.clone()
         );
 
         grupoConexiones.add(particula);
@@ -213,22 +228,18 @@ function crearParticulasConexion(puntos) {
     }
 }
 
-
 /* ==================================================
    FUNCIÓN PARA CREAR DESTELLOS EN LAS CONEXIONES
 ================================================== */
 
 /* Creamos los destellos que recorren las conexiones */
+/* Creamos los destellos que recorren las conexiones */
 function crearDestellosConexion(puntos) {
 
     for (let i = 0; i < 2; i++) {
 
-        const material = new THREE.MeshBasicMaterial({
-            color: 0xe9ddff,
-            transparent: true,
-            opacity: 0,
-            depthWrite: false
-        });
+        /* Reutilizamos el material base */
+        const material = materialBaseDestello.clone();
 
         const destello = new THREE.Mesh(
             geometriaDestelloConexion,
@@ -780,6 +791,8 @@ function obtenerRecursosResplandor() {
 
 /* Guardamos las geometrías de los trazos para reutilizarlas */
 const geometriasTrazosOrnamentales = new Map();
+/* Guardamos las geometrías de las hojas */
+const geometriasHojasOrnamentales = new Map();
 
 /* Materiales compartidos */
 const materialHaloOrnamental = new THREE.MeshBasicMaterial({
@@ -820,6 +833,14 @@ const geometriaCentroPunto = new THREE.SphereGeometry(
 const geometriaDestelloConexion = new THREE.SphereGeometry(
     0.035, 12, 12
 );
+
+/* Material base compartido para los destellos */
+const materialBaseDestello = new THREE.MeshBasicMaterial({
+    color: 0xe9ddff,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false
+});
 
 
 /* ==================================================
@@ -1219,26 +1240,54 @@ function crearRecuerdo(
             FUNCIÓN PARA CREAR HOJAS LUMINOSAS
             ================================================== */
 
+            /* ==================================================
+            FUNCIÓN PARA CREAR HOJAS LUMINOSAS
+            ================================================== */
+
             function crearHoja(puntos, nervadura) {
 
-                const curvaHoja = new THREE.CatmullRomCurve3(
-                    puntos.map(p =>
-                        new THREE.Vector3(p[0], p[1], 0)
-                    ),
-                    true
-                );
+                /* Identificamos la forma de la hoja */
+                const clave = JSON.stringify(puntos);
+
+                /* Buscamos si sus geometrías ya existen */
+                let geometrias = geometriasHojasOrnamentales.get(clave);
+
+                /* Si no existen, las creamos */
+                if (!geometrias) {
+
+                    const curvaHoja = new THREE.CatmullRomCurve3(
+                        puntos.map(p =>
+                            new THREE.Vector3(p[0], p[1], 0)
+                        ),
+                        true
+                    );
+
+                    geometrias = {
+
+                        halo: new THREE.TubeGeometry(
+                            curvaHoja,
+                            24,
+                            0.028,
+                            5,
+                            true
+                        ),
+
+                        contorno: new THREE.TubeGeometry(
+                            curvaHoja,
+                            24,
+                            0.012,
+                            5,
+                            true
+                        )
+                    };
+
+                    /* Guardamos las geometrías para reutilizarlas */
+                    geometriasHojasOrnamentales.set(clave, geometrias);
+                }
 
                 /* Halo exterior de la hoja */
-                const geometriaHaloHoja = new THREE.TubeGeometry(
-                    curvaHoja,
-                    24,
-                    0.028,
-                    5,
-                    true
-                );
-
                 const haloHoja = new THREE.Mesh(
-                    geometriaHaloHoja,
+                    geometrias.halo,
                     materialHaloOrnamental
                 );
 
@@ -1246,16 +1295,8 @@ function crearRecuerdo(
                 grupoEsquina.add(haloHoja);
 
                 /* Contorno luminoso */
-                const geometriaContorno = new THREE.TubeGeometry(
-                    curvaHoja,
-                    24,
-                    0.012,
-                    5,
-                    true
-                );
-
                 const contorno = new THREE.Mesh(
-                    geometriaContorno,
+                    geometrias.contorno,
                     materialLineaOrnamental
                 );
 
@@ -2510,23 +2551,25 @@ function animar() {
     if (!recuerdoSeleccionado) {
 
         /* Rotación automática */
-        if (!arrastrando) {
-            grupoRecuerdos.rotation.y += 0.002;
-            grupoRecuerdos.rotation.x += 0.0008;
+            /* La esfera gira automáticamente cuando no la arrastramos */
+    if (!arrastrando) {
 
-            grupoConexiones.rotation.y += 0.002;
-            grupoConexiones.rotation.x += 0.0008;
-        }
+        grupoRecuerdos.rotation.y += 0.002;
+        grupoRecuerdos.rotation.x += 0.0008;
 
-        /* Movimiento por arrastre e inercia */
-        grupoRecuerdos.rotation.y += velocidadY;
-        grupoRecuerdos.rotation.x += velocidadX;
+        grupoConexiones.rotation.y += 0.002;
+        grupoConexiones.rotation.x += 0.0008;
+    }
 
-        grupoConexiones.rotation.y += velocidadY;
-        grupoConexiones.rotation.x += velocidadX;
+    /* Movimiento por arrastre e inercia */
+    grupoRecuerdos.rotation.y += velocidadY;
+    grupoRecuerdos.rotation.x += velocidadX;
 
-        velocidadX *= 0.95;
-        velocidadY *= 0.95;
+    grupoConexiones.rotation.y += velocidadY;
+    grupoConexiones.rotation.x += velocidadX;
+
+    velocidadX *= 0.95;
+    velocidadY *= 0.95;
 
     } else {
 
