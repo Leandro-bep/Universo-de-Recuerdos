@@ -166,9 +166,6 @@ const particulasEnergia = [];
 /* Almacenamos los destellos de energía */
 const destellosEnergia = [];
 
-/* Contamos las fotografías que ya se cargaron */
-let fotosCargadas = 0;
-
 
 
 
@@ -217,20 +214,14 @@ function crearParticulasConexion(puntos) {
 }
 
 
-/* Creamos pequeños destellos sobre las conexiones */
+/* ==================================================
+   FUNCIÓN PARA CREAR DESTELLOS EN LAS CONEXIONES
+================================================== */
+
+/* Creamos los destellos que recorren las conexiones */
 function crearDestellosConexion(puntos) {
 
-    /* Cantidad de destellos por conexión */
-    const cantidad = 2;
-
-    for (let i = 0; i < cantidad; i++) {
-
-        /* Creamos la pequeña esfera luminosa */
-        const geometria = new THREE.SphereGeometry(
-            0.035,
-            12,
-            12
-        );
+    for (let i = 0; i < 2; i++) {
 
         const material = new THREE.MeshBasicMaterial({
             color: 0xe9ddff,
@@ -240,96 +231,25 @@ function crearDestellosConexion(puntos) {
         });
 
         const destello = new THREE.Mesh(
-            geometria,
+            geometriaDestelloConexion,
             material
         );
 
         grupoConexiones.add(destello);
 
-        /* Guardamos sus datos */
+        /* Guardamos todos los datos que necesita la animación */
         destellosEnergia.push({
             objeto: destello,
             puntos: puntos,
-            progreso: Math.random(),
+            progreso: i * 0.5,
+            velocidad: 0.002 + Math.random() * 0.002,
+            espera: Math.random() * 2,
             tiempo: 0,
-            duracion: 20 + Math.random() * 30,
-            espera: Math.random() * 100,
-            velocidad: 0.002 + Math.random() * 0.002
+            duracion: 60
         });
     }
 }
 
-
-/* Actualizamos el movimiento de los destellos */
-function actualizarDestellos() {
-
-    for (const destello of destellosEnergia) {
-
-        /* Esperamos antes de activar el destello */
-        if (destello.espera > 0) {
-
-            destello.espera--;
-
-            destello.objeto.material.opacity = 0;
-
-            continue;
-        }
-
-        /* Avanzamos por la conexión */
-        destello.progreso += destello.velocidad;
-
-        /* Cuando llega al final, reiniciamos */
-        if (destello.progreso >= 1) {
-
-            destello.progreso = 0;
-            destello.tiempo = 0;
-
-            destello.espera = 50 + Math.random() * 120;
-
-            destello.objeto.material.opacity = 0;
-
-            continue;
-        }
-
-        /* Calculamos su posición */
-        const posicion = destello.progreso * (
-            destello.puntos.length - 1
-        );
-
-        const indice = Math.floor(posicion);
-
-        const siguiente = Math.min(
-            indice + 1,
-            destello.puntos.length - 1
-        );
-
-        const mezcla = posicion - indice;
-
-        destello.objeto.position.lerpVectors(
-            destello.puntos[indice],
-            destello.puntos[siguiente],
-            mezcla
-        );
-
-        /* Animamos el brillo */
-        destello.tiempo++;
-
-        const brillo = (
-            Math.sin(
-                (destello.tiempo / destello.duracion) *
-                Math.PI * 2
-            ) + 1
-        ) / 2;
-
-        destello.objeto.material.opacity =
-            0.2 + brillo * 0.8;
-
-        /* Variamos su tamaño */
-        const escala = 0.7 + brillo * 0.8;
-
-        destello.objeto.scale.setScalar(escala);
-    }
-}
 
 
 /* Textura compartida para todas las estrellas */
@@ -339,8 +259,27 @@ function obtenerTexturaEstrella() {
 
     if (!texturaEstrellaCompartida) {
 
-        /* Utilizamos la textura compartida */
-        const texturaEstrella = obtenerTexturaEstrella();
+        const canvas = document.createElement("canvas");
+        canvas.width = 64;
+        canvas.height = 64;
+
+        const contexto = canvas.getContext("2d");
+
+        const brillo = contexto.createRadialGradient(
+            32, 32, 0,
+            32, 32, 32
+        );
+
+        brillo.addColorStop(0, "rgba(255, 255, 255, 1)");
+        brillo.addColorStop(0.2, "rgba(220, 210, 255, 0.9)");
+        brillo.addColorStop(0.5, "rgba(160, 130, 255, 0.35)");
+        brillo.addColorStop(1, "rgba(120, 90, 255, 0)");
+
+        contexto.fillStyle = brillo;
+        contexto.fillRect(0, 0, 64, 64);
+
+        texturaEstrellaCompartida =
+            new THREE.CanvasTexture(canvas);
     }
 
     return texturaEstrellaCompartida;
@@ -349,7 +288,7 @@ function obtenerTexturaEstrella() {
 /* Creamos una nube de estrellas en 3D */
 function crearNubeEstrellas(cantidad, radioMinimo, radioMaximo, tamano, opacidad) {
 
-    const posiciones = [];
+    const posiciones = new Float32Array(cantidad * 3);
 
     for (let i = 0; i < cantidad; i++) {
 
@@ -368,7 +307,11 @@ function crearNubeEstrellas(cantidad, radioMinimo, radioMaximo, tamano, opacidad
         const y = radio * Math.sin(inclinacion) * Math.sin(angulo);
         const z = radio * Math.cos(inclinacion);
 
-        posiciones.push(x, y, z);
+        const indice = i * 3;
+
+    posiciones[indice] = x;
+    posiciones[indice + 1] = y;
+    posiciones[indice + 2] = z;
     }
 
     /* Guardamos las posiciones de las estrellas */
@@ -376,45 +319,22 @@ function crearNubeEstrellas(cantidad, radioMinimo, radioMaximo, tamano, opacidad
 
     geometria.setAttribute(
         "position",
-        new THREE.Float32BufferAttribute(posiciones, 3)
+        new THREE.BufferAttribute(posiciones, 3)
     );
 
     /* Material luminoso */
-    /* Creamos una textura circular para las estrellas */
-const canvas = document.createElement("canvas");
-canvas.width = 64;
-canvas.height = 64;
+    /* Utilizamos la textura compartida */
+    const texturaEstrella = obtenerTexturaEstrella();
 
-const contexto = canvas.getContext("2d");
-
-/* Dibujamos un brillo radial */
-const brillo = contexto.createRadialGradient(
-    32, 32, 0,
-    32, 32, 32
-);
-
-brillo.addColorStop(0, "rgba(255, 255, 255, 1)");
-brillo.addColorStop(0.2, "rgba(220, 210, 255, 0.9)");
-brillo.addColorStop(0.5, "rgba(160, 130, 255, 0.35)");
-brillo.addColorStop(1, "rgba(120, 90, 255, 0)");
-
-contexto.fillStyle = brillo;
-contexto.fillRect(0, 0, 64, 64);
-
-/* Convertimos el dibujo en una textura */
-const texturaEstrella = new THREE.CanvasTexture(canvas);
-
-/* Material de las estrellas */
-const material = new THREE.PointsMaterial({
-    color: 0xffffff,
-    size: 0.45,
+    /* Material de las estrellas */
+    const material = new THREE.PointsMaterial({
     map: texturaEstrella,
+    size: tamano,
     transparent: true,
-    opacity: 0.9,
-    sizeAttenuation: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-});
+    opacity: opacidad,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+    });
 
     /* Creamos la capa de estrellas */
     const estrellas = new THREE.Points(
@@ -438,7 +358,7 @@ function crearEstrellasViajeras(cantidad) {
 
     const posiciones = [];
     const velocidades = [];
-    const fases = [];
+    
 
     for (let i = 0; i < cantidad; i++) {
 
@@ -471,7 +391,7 @@ function crearEstrellasViajeras(cantidad) {
             direccion.z * velocidad
         );
 
-        fases.push(Math.random() * Math.PI * 2);
+        
     }
 
     const geometria = new THREE.BufferGeometry();
@@ -555,11 +475,7 @@ function crearEstrellasViajeras(cantidad) {
     return {
     objeto: estrellas,
     velocidades: velocidades,
-    fases: fases,
-    intensidades: Array.from(
-        { length: cantidad },
-        () => 0.5 + Math.random() * 0.5
-    )
+    
 };
 }
 
@@ -634,26 +550,7 @@ function actualizarEstrellasViajeras() {
             estrellasViajeras.velocidades[indice + 2] =
                 -(posiciones.array[indice + 2] / nuevoRadio) * velocidad;
         }
-
-        /* Actualizamos su fase */
-        estrellasViajeras.fases[i] += 0.01;
-
-        /* Hacemos que cada estrella respire con su brillo */
-        const brillo = (
-            Math.sin(estrellasViajeras.fases[i] * 2) + 1
-        ) / 2;
-
-        /* Variamos su tamaño suavemente */
-        const tamano =
-            0.7 + brillo * 0.6;
-
-        const intensidades =
-            estrellasViajeras.intensidades[i];
-
-        /* Animamos la intensidad de cada estrella */
-        const opacidad =
-            intensidades * (0.4 + brillo * 0.6);
-            }
+    }
 
     /* Avisamos a Three.js que las posiciones cambiaron */
     posiciones.needsUpdate = true;
@@ -876,9 +773,71 @@ function obtenerRecursosResplandor() {
     };
 }
 
+
+/* ==================================================
+   RECURSOS ORNAMENTALES COMPARTIDOS
+================================================== */
+
+/* Guardamos las geometrías de los trazos para reutilizarlas */
+const geometriasTrazosOrnamentales = new Map();
+
+/* Materiales compartidos */
+const materialHaloOrnamental = new THREE.MeshBasicMaterial({
+    color: 0xff174f,
+    transparent: true,
+    opacity: 0.30,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false
+});
+
+const materialLineaOrnamental = new THREE.MeshBasicMaterial({
+    color: 0xffe4ed,
+    transparent: true,
+    opacity: 0.98,
+    depthWrite: false,
+    toneMapped: false
+});
+
+const materialDetalleOrnamental = new THREE.MeshBasicMaterial({
+    color: 0xffa9c4,
+    transparent: true,
+    opacity: 0.95,
+    depthWrite: false,
+    toneMapped: false
+});
+
+/* Geometrías compartidas de los puntos */
+const geometriaHaloPunto = new THREE.SphereGeometry(
+    0.028, 12, 12
+);
+
+const geometriaCentroPunto = new THREE.SphereGeometry(
+    0.014, 12, 12
+);
+
+/* Geometría compartida para los destellos */
+const geometriaDestelloConexion = new THREE.SphereGeometry(
+    0.035, 12, 12
+);
+
+
 /* ==================================================
    5. FUNCIÓN PARA CREAR CUALQUIER RECUERDO
 ================================================== */
+/* ==================================================
+GEOMETRÍAS COMPARTIDAS DE LOS RECUERDOS
+================================================== */
+
+/* Geometría de todas las fotografías */
+const geometriaFotografiaCompartida =
+    new THREE.PlaneGeometry(2, 2);
+
+/* Geometría de todas las tapas traseras */
+const geometriaTraseraCompartida =
+    new THREE.PlaneGeometry(2.25, 2.25);
+
+
 
 function crearRecuerdo(
     archivo,
@@ -899,7 +858,7 @@ function crearRecuerdo(
         (textura) => {
 
             /* Creamos la fotografía */
-            const geometria = new THREE.PlaneGeometry(2, 2);
+            const geometria = geometriaFotografiaCompartida;
 
             const material = new THREE.MeshBasicMaterial({
                 map: textura,
@@ -929,10 +888,7 @@ function crearRecuerdo(
             marcoRecuerdo.add(fotografia);
 
             /* Parte trasera del marco */
-            const geometriaTrasera = new THREE.PlaneGeometry(
-                2.25,
-                2.25
-            );
+            const geometriaTrasera = geometriaTraseraCompartida;
 
             /* Material oscuro para la parte posterior */
             const materialTrasero = new THREE.MeshBasicMaterial({
@@ -1192,34 +1148,7 @@ function crearRecuerdo(
             MATERIALES ORNAMENTALES
             ================================================== */
 
-            /* Halo carmesí exterior */
-            const materialHaloOrnamental = new THREE.MeshBasicMaterial({
-                color: 0xff174f,
-                transparent: true,
-                opacity: 0.30,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false,
-                toneMapped: false
-            });
-
-            /* Línea principal rosada */
-            const materialLineaOrnamental = new THREE.MeshBasicMaterial({
-                color: 0xffe4ed,
-                transparent: true,
-                opacity: 0.98,
-                depthWrite: false,
-                toneMapped: false
-            });
-
-            /* Detalles interiores */
-            const materialDetalleOrnamental = new THREE.MeshBasicMaterial({
-                color: 0xffa9c4,
-                transparent: true,
-                opacity: 0.95,
-                depthWrite: false,
-                toneMapped: false
-            });
-
+            
 
             /* ==================================================
             FUNCIÓN PARA CREAR CURVAS LUMINOSAS
@@ -1227,23 +1156,46 @@ function crearRecuerdo(
 
             function crearTrazoOrnamental(puntos, grosor, material) {
 
-                const curva = new THREE.CatmullRomCurve3(
-                    puntos.map(p =>
-                        new THREE.Vector3(p[0], p[1], 0)
-                    )
-                );
+                /* Identificamos el diseño y su grosor */
+                const clave = JSON.stringify([puntos, grosor]);
+
+                /* Buscamos si ya existe su geometría */
+                let geometrias = geometriasTrazosOrnamentales.get(clave);
+
+                /* Si no existe, la creamos una sola vez */
+                if (!geometrias) {
+
+                    const curva = new THREE.CatmullRomCurve3(
+                        puntos.map(p =>
+                            new THREE.Vector3(p[0], p[1], 0)
+                        )
+                    );
+
+                    geometrias = {
+
+                        halo: new THREE.TubeGeometry(
+                            curva,
+                            24,
+                            grosor * 2.8,
+                            5,
+                            false
+                        ),
+
+                        linea: new THREE.TubeGeometry(
+                            curva,
+                            24,
+                            grosor,
+                            5,
+                            false
+                        )
+                    };
+
+                    geometriasTrazosOrnamentales.set(clave, geometrias);
+                }
 
                 /* Halo exterior */
-                const geometriaHalo = new THREE.TubeGeometry(
-                    curva,
-                    24,
-                    grosor * 2.8,
-                    5,
-                    false
-                );
-
                 const halo = new THREE.Mesh(
-                    geometriaHalo,
+                    geometrias.halo,
                     materialHaloOrnamental
                 );
 
@@ -1251,16 +1203,8 @@ function crearRecuerdo(
                 grupoEsquina.add(halo);
 
                 /* Línea interior */
-                const geometriaLinea = new THREE.TubeGeometry(
-                    curva,
-                    24,
-                    grosor,
-                    5,
-                    false
-                );
-
                 const linea = new THREE.Mesh(
-                    geometriaLinea,
+                    geometrias.linea,
                     material
                 );
 
@@ -1493,7 +1437,7 @@ function crearRecuerdo(
 
                 /* Halo del punto */
                 const haloPunto = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.028, 12, 12),
+                    geometriaHaloPunto,
                     materialHaloOrnamental
                 );
 
@@ -1507,7 +1451,7 @@ function crearRecuerdo(
 
                 /* Centro luminoso */
                 const punto = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.014, 12, 12),
+                    geometriaCentroPunto,
                     materialLineaOrnamental
                 );
 
@@ -1635,9 +1579,6 @@ function crearRecuerdo(
 
             /* Guardamos la referencia del marco */
             marcosRecuerdos[i] = marcoRecuerdo;
-
-            /* Registramos que una fotografía terminó de cargar */
-            fotosCargadas++;
 
             /* Generamos las conexiones disponibles */
             generarConexiones();
@@ -1770,165 +1711,8 @@ function separarExtremos(inicio, final, indiceInicio, indiceFinal) {
     };
 }
 
-/* Creamos pequeñas ramificaciones de energía */
-function crearRamificaciones(puntos) {
 
-    /* No todas las conexiones tendrán ramificaciones */
-    if (Math.random() > 0.4) return;
-
-    /* Elegimos un punto intermedio de la conexión */
-    const indice = Math.floor(
-        20 + Math.random() * (puntos.length - 40)
-    );
-
-    const inicio = puntos[indice].clone();
-
-    /* Calculamos la dirección de la conexión */
-    const direccion = new THREE.Vector3()
-        .subVectors(
-            puntos[indice + 1],
-            puntos[indice - 1]
-        )
-        .normalize();
-
-    /* Calculamos hacia dónde saldrá la ramificación */
-    let lateral = new THREE.Vector3()
-        .crossVectors(direccion, new THREE.Vector3(0, 0, 1));
-
-    if (lateral.length() < 0.01) {
-        lateral.crossVectors(
-            direccion,
-            new THREE.Vector3(0, 1, 0)
-        );
-    }
-
-    lateral.normalize();
-
-    /* Elegimos un lado aleatorio */
-    lateral.multiplyScalar(
-        (Math.random() < 0.5 ? -1 : 1) *
-        (0.45 + Math.random() * 0.45)
-    );
-
-    const final = inicio.clone().add(lateral);
-
-    /* Punto de control para darle una curva */
-    const control = inicio.clone()
-        .lerp(final, 0.5);
-
-    control.addScaledVector(direccion, 0.2);
-
-    const curva = new THREE.QuadraticBezierCurve3(
-        inicio,
-        control,
-        final
-    );
-
-    const geometria = new THREE.BufferGeometry()
-        .setFromPoints(curva.getPoints(20));
-
-    const material = new THREE.LineBasicMaterial({
-        color: Math.random() < 0.5 ? 0x9b7cff : 0x38bdf8,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false
-    });
-
-    const ramificacion = new THREE.Line(
-        geometria,
-        material
-    );
-
-    grupoConexiones.add(ramificacion);
-}
-
-
-function crearConexion(inicio, final, control, indiceInicio, indiceFinal) {
-
-    const extremos = separarExtremos(
-        inicio,
-        final,
-        indiceInicio,
-        indiceFinal
-    );
-
-    inicio = extremos.inicio;
-    final = extremos.final;
-
-    const direccion = new THREE.Vector3()
-        .subVectors(final, inicio);
-
-    const perpendicular = new THREE.Vector3(
-        -direccion.y,
-        direccion.x,
-        direccion.z
-    ).normalize();
-
-    /* Creamos dos recorridos en lugar de tres */
-    for (let i = 0; i < 2; i++) {
-
-        const desplazamiento = (i - 0.5) * 0.14;
-
-        const nuevoControl = control.clone();
-
-        nuevoControl.addScaledVector(
-            perpendicular,
-            desplazamiento
-        );
-
-        const curva = new THREE.QuadraticBezierCurve3(
-            inicio,
-            nuevoControl,
-            final
-        );
-
-        /* Reducimos los puntos de la curva */
-        const puntos = curva.getPoints(40);
-
-        crearParticulasConexion(puntos);
-
-        const geometria = new THREE.BufferGeometry()
-            .setFromPoints(puntos);
-
-        const material = new THREE.LineBasicMaterial({
-            color: i === 0 ? 0x9b7cff : 0x38bdf8,
-            transparent: true,
-            opacity: i === 0 ? 0.75 : 0.4,
-            depthWrite: false
-        });
-
-        const linea = new THREE.Line(
-            geometria,
-            material
-        );
-
-        grupoConexiones.add(linea);
-    }
-
-    /* Menos ramificaciones */
-    if (Math.random() < 0.25) {
-        crearRamificaciones(
-            new THREE.QuadraticBezierCurve3(
-                inicio,
-                control,
-                final
-            ).getPoints(40)
-        );
-    }
-
-    crearNodoConexion(inicio);
-    crearNodoConexion(final);
-}
-
-
-
-
-function crearConexionOndulada(
-    inicio,
-    final,
-    indiceInicio,
-    indiceFinal
-) {
+function crearConexionOndulada(inicio,final,indiceInicio,indiceFinal) {
 
     const extremos = separarExtremos(
         inicio,
@@ -1978,6 +1762,7 @@ function crearConexionOndulada(
         }
 
         crearParticulasConexion(puntos);
+        crearDestellosConexion(puntos);
 
         const geometria = new THREE.BufferGeometry()
             .setFromPoints(puntos);
@@ -2617,7 +2402,7 @@ lienzo.addEventListener("wheel", (evento) => {
     evento.preventDefault();
 
     /* Calculamos el acercamiento o alejamiento */
-    const movimiento = evento.deltaY * 0.15;
+    const movimiento = evento.deltaY * sensibilidadZoom
 
     camara.position.z += movimiento;
 
@@ -2651,6 +2436,71 @@ renderizador.setPixelRatio(
 /* ==================================================
    9. ANIMACIÓN DEL UNIVERSO
 ================================================== */
+
+/* Actualizamos el movimiento de los destellos */
+function actualizarDestellos() {
+
+    for (const destello of destellosEnergia) {
+
+        /* Esperamos antes de activar el destello */
+        if (destello.espera > 0) {
+            destello.espera--;
+            destello.objeto.material.opacity = 0;
+            continue;
+        }
+
+        /* Avanzamos por la conexión */
+        destello.progreso += destello.velocidad;
+
+        /* Cuando llega al final, reiniciamos */
+        if (destello.progreso >= 1) {
+            destello.progreso = 0;
+            destello.tiempo = 0;
+            destello.espera = 50 + Math.random() * 120;
+            destello.objeto.material.opacity = 0;
+            continue;
+        }
+
+        /* Calculamos su posición */
+        const posicion = destello.progreso * (
+            destello.puntos.length - 1
+        );
+
+        const indice = Math.floor(posicion);
+
+        const siguiente = Math.min(
+            indice + 1,
+            destello.puntos.length - 1
+        );
+
+        const mezcla = posicion - indice;
+
+        destello.objeto.position.lerpVectors(
+            destello.puntos[indice],
+            destello.puntos[siguiente],
+            mezcla
+        );
+
+        /* Animamos el brillo */
+        destello.tiempo++;
+
+        const brillo = (
+            Math.sin(
+                (destello.tiempo / destello.duracion) *
+                Math.PI * 2
+            ) + 1
+        ) / 2;
+
+        destello.objeto.material.opacity =
+            0.2 + brillo * 0.8;
+
+        /* Variamos su tamaño */
+        const escala = 0.7 + brillo * 0.8;
+
+        destello.objeto.scale.setScalar(escala);
+    }
+}
+
 
 function animar() {
 
